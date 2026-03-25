@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  api:
+    build: ./api
+    container_name: delayed_api
+    ports:
+      - "3000:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_URL: amqp://rabbitmq
+    restart: unless-stopped
+
+  scheduler:
+    build: ./scheduler
+    container_name: delayed_scheduler
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_URL: amqp://rabbitmq
+    restart: unless-stopped
+
+  worker:
+    build: ./worker
+    container_name: delayed_worker
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://rabbitmq
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    container_name: delayed_redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: delayed_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
